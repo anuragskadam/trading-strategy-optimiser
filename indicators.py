@@ -9,7 +9,7 @@ class SMA:
         self.candle_width: np.timedelta64 = np.timedelta64(candle_width, 's')
         self.window_size = window_size
 
-    def __call__(self, timestamp: np.datetime64) -> float:
+    def __call__(self, timestamp: np.datetime64) -> float | None:
         t = timestamp
         sum_of_closes = 0.0
         count = 0
@@ -19,7 +19,7 @@ class SMA:
                 sum_of_closes += close
                 count += 1
             elif t < self.data.timestamps[0]:
-                return
+                return None
             t -= self.candle_width
         if count == 0:
             return 0.0;
