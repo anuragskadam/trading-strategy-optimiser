@@ -155,6 +155,33 @@ class CandleData:
         _, r = lr_tup
 
         return float(self.close[r - 1])
+    
+    def _attempt_sale(self, candle_index: int, trade : Trade) -> bool:
+        # sells the trade if possible and returns True, else returns False
+        timestamp: np.datetime64 = self.timestamps[candle_index] + np.timedelta64(self.resolution, "s")
+        h, l = self.high[candle_index], self.low[candle_index]
+        if trade.is_long_trade:
+            high_limit = trade.target
+            low_limit = trade.stop_loss
+        else:
+            high_limit = trade.stop_loss
+            low_limit = trade.target
+
+        if h >= high_limit and l <= low_limit:
+            if (h + l) / 2 > trade.buy_price:
+                trade.sell(high_limit, timestamp)
+                return True
+            else:
+                trade.sell(low_limit, timestamp)
+                return True
+        elif h >= high_limit:
+            trade.sell(high_limit, timestamp)
+            return True
+        elif l <= low_limit:
+            trade.sell(low_limit, timestamp)
+            return True
+        return False
+
     def run_strategy(self,
             starting_amount: float,
             start_time: np.datetime64,
@@ -162,6 +189,7 @@ class CandleData:
             on_tick: callable,
             indicators: dict[str, object],
             params,
+            fine_data = None, # type -> CandleData | None
         ) -> tuple[float, list[Trade]]:
         # print(f"started : {start_time}")
         current_amount = starting_amount
@@ -170,36 +198,44 @@ class CandleData:
         trades: list[Trade] = []
         i = l
         while i < r:
+            # we are at the start time of the ith candle
             if trades and trades[-1].end_time is None:
+                # trade sell attempted here
                 op, high, low, cl = self.get_ohlc(self.timestamps[i - 1], self.resolution, True)
                 if trades[-1].is_long_trade:
-                    mx = trades[-1].target
-                    mn = trades[-1].stop_loss
+                    high_trigger = trades[-1].target
+                    low_trigger = trades[-1].stop_loss
                 else:
-                    mx = trades[-1].stop_loss
-                    mn = trades[-1].target
-                if high >= mx or low <= mn:
-                    if (high >= mx):
-                        trades[-1].sell(mx, self.timestamps[i])
+                    high_trigger = trades[-1].stop_loss
+                    low_trigger = trades[-1].target
+                if high >= high_trigger or low <= low_trigger:
+                    if fine_data is not None:
+                        lf, rf = fine_data._get_range(self.timestamps[i - 1], self.resolution, True)
+                        for j in range(lf, rf):
+                            if fine_data._attempt_sale(j, trades[-1]):
+                                break
                     else:
-                        trades[-1].sell(mn, self.timestamps[i])
+                        self._attempt_sale(i - 1, trades[-1])
+                    assert trades[-1].sell_price is not None, "Error: Assumed that trade is sold here"
                     current_amount += trades[-1].profit
-
-            if not trades or trades[-1].end_time is not None:
-                on_tick(self, current_amount, self.timestamps[i], trades, indicators, params)
+            
+            # run ontick
+            on_tick(self, current_amount, self.timestamps[i], trades, indicators, params)
 
             if trades and trades[-1].end_time is None:
+                # last trade still open
+                # jump to trade-sale candle
                 if trades[-1].is_long_trade:
-                    mx = trades[-1].target
-                    mn = trades[-1].stop_loss
+                    high_trigger = trades[-1].target
+                    low_trigger = trades[-1].stop_loss
                 else:
-                    mx = trades[-1].stop_loss
-                    mn = trades[-1].target
+                    high_trigger = trades[-1].stop_loss
+                    low_trigger = trades[-1].target
                 lo = i
                 hi = r - 1
                 while lo < hi:
                     mid = (lo + hi) // 2
-                    if (self.range_max[i, mid] >= mx):
+                    if (self.range_max[i, mid] >= high_trigger):
                         hi = mid
                     else:
                         lo = mid + 1
@@ -208,7 +244,7 @@ class CandleData:
                 hi = r - 1
                 while lo < hi:
                     mid = (lo + hi) // 2
-                    if (self.range_min[i, mid] <= mn):
+                    if (self.range_min[i, mid] <= low_trigger):
                         hi = mid
                     else:
                         lo = mid + 1
@@ -219,6 +255,7 @@ class CandleData:
         profit = current_amount - starting_amount
         return profit, trades
     
+
     def plot_candles(
         self,
         start_time: np.datetime64,
