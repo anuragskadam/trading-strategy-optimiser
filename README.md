@@ -1,6 +1,6 @@
 # Trading Strategy Optimiser
 
-A lightweight framework for **walk-forward optimisation** of algorithmic trading strategies.
+A lightweight framework for **back-testing** and **walk-forward optimisation** of algorithmic trading strategies.
 
 Define your strategy with a simple `on_tick` callback. The optimiser then finds parameters on successive in-sample windows and evaluates them out-of-sample, helping reduce overfitting.
 
@@ -58,10 +58,17 @@ This gives a more realistic estimate of strategy performance on unseen data.
 
 ## Notes
 
-- Differential Evolution settings (`maxiter=5, popsize=2`) are intentionally light for fast iteration. Increase them for serious runs.
 - CSV files are ignored by git.
-- Use `template.ipynb` to get started.
+- Use `run_strategy.ipynb` to get started.
+
+## Disclaimer
+
+This project is provided for educational and research purposes only. It is not financial advice or a recommendation to buy or sell any financial instrument.
+
+Trading involves substantial risk, and past performance does not guarantee future results. Backtesting and optimisation results may not reflect real-world trading conditions.
+
+Use this software at your own risk. The author makes no guarantees regarding its accuracy, reliability, or suitability for any particular purpose and is not responsible for any losses or damages arising from its use, to the extent permitted by law.
 
 ## License
 
-MIT
+This project is licensed under the MIT License.
