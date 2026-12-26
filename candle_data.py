@@ -25,6 +25,9 @@ class CandleData:
         self.range_min = SparseTable(self.low, np.minimum)
         self.range_max = SparseTable(self.high, np.maximum)
 
+    def __len__(self) -> int:
+        return len(self.timestamps)
+
     def _get_range(
         self,
         timestamp: np.datetime64,
