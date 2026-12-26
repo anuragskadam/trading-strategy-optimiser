@@ -14,7 +14,7 @@ class SMA:
         self.arr[i] /= self.window_size
 
     def __call__(self, timestamp: np.datetime64) -> np.float64:
-        l, _ = self.data._get_range(timestamp, self.data.resolution, False)
+        l = self.data._get_range(timestamp, self.data.resolution, True)[0] - 1
         return self.arr[l]
 
 class EMA:
@@ -29,7 +29,7 @@ class EMA:
             self.arr[i] = self.arr[i] * alpha + (1 - alpha) * self.arr[i - 1]
 
     def __call__(self, timestamp: np.datetime64) -> np.float64:
-        l, _ = self.data._get_range(timestamp, self.data.resolution, False)
+        l = self.data._get_range(timestamp, self.data.resolution, True)[0] - 1
         return self.arr[l]
 
 class ATR:
@@ -39,20 +39,20 @@ class ATR:
         alpha = 1 / period
         self.arr[period] = np.mean(
             np.max(
-                data.high[1 : period + 1] - data.low[1 : period + 1],
+                (data.high[1 : period + 1] - data.low[1 : period + 1],
                 np.abs(data.close[:period] - data.high[1 : period + 1]),
-                np.abs(data.close[:period] - data.low[1 : period + 1]),
+                np.abs(data.close[:period] - data.low[1 : period + 1]),)
             )
         )
         for i in range(period + 1, len(data)):
             self.arr[i] = (alpha * np.max(
-                data.high[i] - data.low[i],
+                (data.high[i] - data.low[i],
                 np.abs(data.close[i - 1] - data.low[i]),
-                np.abs(data.close[i - 1] - data.high[i]),
+                np.abs(data.close[i - 1] - data.high[i]),)
             ) + (1 - alpha) * self.arr[i - 1])
 
     def __call__(self, timestamp: np.datetime64) -> np.float64:
-        l, _ = self.data._get_range(timestamp, self.data.resolution, False)
+        l = self.data._get_range(timestamp, self.data.resolution, True)[0] - 1
         return self.arr[l]
 
 class BollingerBands:
@@ -61,11 +61,11 @@ class BollingerBands:
         self.mean = np.full(len(data), np.nan, dtype=np.float64)
         self.delta = np.full(len(data), np.nan, dtype=np.float64)
         for i in range(period - 1, len(data)):
-            self.mean[i] = np.mean(self.data[i - period + 1 : i + 1])
-            self.delta[i] = multiplier * np.std(self.data[i - period + 1 : i + 1])
+            self.mean[i] = np.mean(self.data.close[i - period + 1 : i + 1])
+            self.delta[i] = multiplier * np.std(self.data.close[i - period + 1 : i + 1])
 
     def __call__(self, timestamp: np.datetime64) -> tuple[np.float64, np.float64, np.float64]:
-        l, _ = self.data._get_range(timestamp, self.data.resolution, False)
+        l = self.data._get_range(timestamp, self.data.resolution, True)[0] - 1
         mid = self.mean[l]
         d = self.delta[l]
         return mid - d, mid, mid + d
