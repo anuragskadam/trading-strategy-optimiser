@@ -1,17 +1,19 @@
 import numpy as np
 from candle_data import CandleData
-import copy
+from copy import deepcopy
 
 class SMA:
     def __init__(self, data: CandleData, window_size: int):
         self.data = data
         self.window_size = window_size
-        self.arr = copy.deepcopy(self.data.close)
+        self.arr = np.full(len(data), np.nan, dtype=np.float64)
+        pref_sum = deepcopy(self.data.close)
         for i in range(1, len(self.arr)):
-            self.arr[i] += self.arr[i - 1]
+            pref_sum[i] += pref_sum[i - 1]
+        self.arr[self.window_size - 1] = pref_sum[self.window_size - 1]
         for i in range(self.window_size, len(self.arr)):
-            self.arr[i] -= self.arr[i - self.window_size]
-        self.arr[i] /= self.window_size
+            self.arr[i] = pref_sum[i] - pref_sum[i - self.window_size]
+        self.arr /= self.window_size
 
     def __call__(self, timestamp: np.datetime64) -> np.float64:
         l = self.data._get_range(timestamp, self.data.resolution, True)[0] - 1
@@ -20,13 +22,14 @@ class SMA:
 class EMA:
     def __init__(self, data: CandleData, period: int):
         self.data = data
-        self.arr = copy.deepcopy(self.data.close)
+        self.arr = deepcopy(self.data.close)
         alpha = 2 / (period + 1)  # smoothing factor
         self.arr[period - 1] = np.mean(self.arr[:period])
         for i in range(period - 1):
             self.arr[i] = np.nan
+        arr_cp = deepcopy(self.arr)
         for i in range(period, len(self.arr)):
-            self.arr[i] = self.arr[i] * alpha + (1 - alpha) * self.arr[i - 1]
+            self.arr[i] = arr_cp[i] * alpha + (1 - alpha) * arr_cp[i - 1]
 
     def __call__(self, timestamp: np.datetime64) -> np.float64:
         l = self.data._get_range(timestamp, self.data.resolution, True)[0] - 1
